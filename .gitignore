@@ -1,0 +1,6 @@
+build/
+out/
+tools/pklog
+tests/host_test
+*.o
+*.elf
