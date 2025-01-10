@@ -1,0 +1,13 @@
+CC ?= gcc
+CFLAGS := -O2 -Wall -Wextra -Iinclude
+
+run: tests/host_test
+	./tests/host_test
+
+tests/host_test: tests/host_test.c hypervisor/lib/ring.c include/ring.h include/list.h include/pklite.h
+	$(CC) $(CFLAGS) -o $@ tests/host_test.c hypervisor/lib/ring.c
+
+clean:
+	rm -f tests/host_test
+
+.PHONY: run clean
