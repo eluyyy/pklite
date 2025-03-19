@@ -2,7 +2,7 @@
 #include "mm.h"
 
 #define S2_AF     (1UL << 10)
-#define S2_SH_IS  (3UL << 12)
+#define S2_SH_IS  (3UL << 8)
 #define S2_MEM_NORMAL (0xFUL << 2)
 #define S2_S2AP(ap) (((u64)(ap) & 0x3UL) << 6)
 #define S2_PAGE_ATTR(ap) (DESC_VALID | DESC_PAGE | S2_MEM_NORMAL | S2_AF | S2_SH_IS | S2_S2AP(ap))
