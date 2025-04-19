@@ -5,6 +5,10 @@
 #include "event.h"
 
 extern u64 g_el1_l1[512];
+extern char __image_start[];
+extern char __rodata_end[];
+extern u64 g_secret_pa;
+extern u64 g_mbox_pa;
 
 static struct vm g_vms[MAX_VMS];
 static struct vm *g_current;
@@ -86,17 +90,21 @@ int vm_create(u64 id, u64 entry, u64 stack, u64 mbox_pa)
   vm->mbox_pa = mbox_pa;
   s2_init(&vm->s2, id);
 
-  s2_map_range(&vm->s2, HYP_IMAGE_BASE, HYP_IMAGE_BASE,
-               HYP_IMAGE_END - HYP_IMAGE_BASE, S2_AP_RW);
-  s2_map_range(&vm->s2, 0x40000000UL, 0x40000000UL, 0x02000000UL, S2_AP_RW);
+  s2_map_range(&vm->s2, (u64)__image_start, (u64)__image_start,
+               (u64)__rodata_end - (u64)__image_start, S2_AP_RO);
+  s2_map_page(&vm->s2, (u64)g_el1_l1 & PAGE_MASK,
+              (u64)g_el1_l1 & PAGE_MASK, S2_AP_RO);
   s2_map_page(&vm->s2, stack, stack, S2_AP_RW);
   s2_map_page(&vm->s2, mbox_pa, mbox_pa, S2_AP_RW);
+  s2_flush();
 
   vm->vcpu.elr = entry;
   vm->vcpu.spsr = 0x3c5UL;
   vm->vcpu.sp_el1 = stack + PAGE_SIZE;
   vm->vcpu.ttbr0 = (u64)g_el1_l1;
   vm->vcpu.running = 1;
+  vm->vcpu.x[0] = g_secret_pa;
+  vm->vcpu.x[1] = g_mbox_pa;
 
   g_vm_count++;
   event_emit(EV_VM, id, entry);
@@ -130,11 +138,16 @@ void vm_switch_to(struct exc_frame *frame, struct vm *to)
   struct vm *from = g_current;
 
   vcpu_from_frame(&from->vcpu, frame);
-  from->state = VM_READY;
+  if (from->state != VM_DEAD) {
+    from->state = VM_READY;
+  }
 
   frame_from_vcpu(frame, &to->vcpu);
 
   asm volatile("msr vttbr_el2, %0" ::"r"(s2_root(&to->s2) | (to->id << 48)));
+  asm volatile("isb");
+  s2_flush();
+
   g_current = to;
   to->state = VM_RUNNING;
   event_emit(EV_SCHED, from->id, to->id);
