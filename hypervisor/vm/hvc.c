@@ -77,7 +77,7 @@ void hvc_dispatch(struct exc_frame *frame)
     break;
 
   case HVC_VM_CREATE:
-    frame->x[0] = (vm_create(1, a1, a2, g_mbox) == 0) ? 0 : HVC_ERR_STATE;
+    frame->x[0] = (vm_create(1, a1, a2, g_mbox_pa) == 0) ? 0 : HVC_ERR_STATE;
     break;
 
   case HVC_VM_RUN: {
